@@ -6,8 +6,9 @@ from pathlib import Path
 import sys
 from typing import List, Optional
 
+from botocore.exceptions import NoCredentialsError
 from .config import AppConfig
-from .log_parser import LogParser, SurveyLogResult
+from .log_parser import DQReportData, LogParser, ParquetStatusData, RunSummaryData, SurveyLogResult
 from .report_builder import ReportBuilder
 from .s3_service import S3Service, parse_s3_uri
 from .survey_finder import SurveyFinder, SurveySpec
@@ -54,6 +55,12 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
         dest="s3_upload",
         action="store_false",
         help="Do NOT upload the report to S3 (local file generation only).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        dest="dry_run",
+        action="store_true",
+        help="Run in mock/dry-run mode without requiring live AWS credentials (generates sample report).",
     )
     parser.add_argument(
         "-v", "--verbose",
@@ -217,12 +224,55 @@ def main(cli_args: Optional[List[str]] = None) -> int:
             return 1
 
     try:
-        run_batch_check(
-            batch_file_path=batch_file,
-            config=config,
-            s3_upload=args.s3_upload,
-        )
+        if args.dry_run:
+            from unittest.mock import MagicMock
+            import pandas as pd
+            mock_s3 = MagicMock(spec=S3Service)
+            mock_s3.prefix_exists.return_value = True
+            mock_run_summary_df = pd.DataFrame([{
+                "started": "11/20/2026 19:55",
+                "finished": "11/20/2026 20:22",
+                "seconds": 1633,
+                "zone": "B",
+                "phase": 1,
+                "cycle": 2,
+                "upc": "N_02001_02008_RJ",
+                "status": "SUCCESS",
+                "tables": 18,
+                "rows": 453822,
+                "dq_pass": 144,
+                "dq_warn": 0,
+                "dq_fail": 0,
+                "dq_skip": 4,
+                "error": "",
+            }])
+            mock_dq_df = pd.DataFrame([
+                {"section": "Completeness", "check": "null_check", "scope": "tbl", "detail": "ok", "status": "PASS"}
+            ])
+            mock_s3.read_csv.side_effect = lambda b, k: mock_run_summary_df if "run_summary.csv" in k else mock_dq_df
+            mock_s3.list_objects.return_value = [f"tbl_{i}.parquet" for i in range(18)]
+            mock_s3.upload_file.return_value = True
+
+            run_batch_check(
+                batch_file_path=batch_file,
+                config=config,
+                s3_service=mock_s3,
+                s3_upload=False,
+            )
+        else:
+            run_batch_check(
+                batch_file_path=batch_file,
+                config=config,
+                s3_upload=args.s3_upload,
+            )
         return 0
+    except NoCredentialsError:
+        print("\n[ERROR] AWS credentials not found!")
+        print("Please configure your AWS credentials using:")
+        print("  1. aws configure")
+        print("  2. export AWS_ACCESS_KEY_ID=... and export AWS_SECRET_ACCESS_KEY=...")
+        print("  3. Or run with --dry-run for offline verification and testing.")
+        return 1
     except Exception as e:
         logger.exception(f"Execution failed: {e}")
         return 1
