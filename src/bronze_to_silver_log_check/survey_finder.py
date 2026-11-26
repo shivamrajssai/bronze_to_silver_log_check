@@ -90,7 +90,12 @@ class SurveyFinder:
                 logger.debug(f"Skipping header line at line {line_no}: {line}")
                 continue
 
-            if len(parts) == 4:
+            if len(parts) == 6:
+                # Format: S.No, RO, Zone, Phase, Cycle, UPC
+                zone, phase, cycle, upc = parts[2], parts[3], parts[4], parts[5]
+                zone_val = zone if zone != "" else None
+                surveys.append(SurveySpec(zone=zone_val, phase=phase, cycle=cycle, upc=upc, raw_line=line))
+            elif len(parts) == 4:
                 zone, phase, cycle, upc = parts[0], parts[1], parts[2], parts[3]
                 zone_val = zone if zone != "" else None
                 surveys.append(SurveySpec(zone=zone_val, phase=phase, cycle=cycle, upc=upc, raw_line=line))
@@ -99,7 +104,7 @@ class SurveyFinder:
                 phase, cycle, upc = parts[0], parts[1], parts[2]
                 surveys.append(SurveySpec(zone=None, phase=phase, cycle=cycle, upc=upc, raw_line=line))
             else:
-                logger.warning(f"Line {line_no} does not have 3 or 4 fields ({line}), skipping.")
+                logger.warning(f"Line {line_no} does not have 3, 4, or 6 fields ({line}), skipping.")
 
         return surveys
 
@@ -108,6 +113,19 @@ class SurveyFinder:
         rel_prefix = self.prefix_template.format(zone=zone, phase=phase, cycle=cycle, upc=upc)
         full_prefix = (self.root_key.rstrip("/") + "/" + rel_prefix).lstrip("/")
         return full_prefix
+
+    def _get_upc_variants(self, upc: str) -> List[str]:
+        """Return candidate UPC strings, handling both slash and underscore formats."""
+        variants = [upc]
+        if "/" in upc:
+            underscore_variant = upc.replace("/", "_")
+            if underscore_variant not in variants:
+                variants.append(underscore_variant)
+        elif "_" in upc:
+            slash_variant = upc.replace("_", "/")
+            if slash_variant not in variants:
+                variants.append(slash_variant)
+        return variants
 
     def resolve_survey(self, survey: SurveySpec) -> ResolvedSurvey:
         """Resolve a single survey against S3.
@@ -119,45 +137,51 @@ class SurveyFinder:
           1. Check master_upc_map if present.
           2. Iterate candidate_zones (B, A, C, D, E) until found.
         """
+        upc_variants = self._get_upc_variants(survey.upc)
+
         # Case 1: Zone explicitly provided
         if survey.zone:
-            prefix = self.build_prefix(survey.zone, survey.phase, survey.cycle, survey.upc)
-            if self.s3_service.prefix_exists(self.bucket, prefix):
-                return ResolvedSurvey(
-                    spec=survey,
-                    resolved_zone=survey.zone,
-                    full_prefix=prefix,
-                    found_in_s3=True,
-                    discovery_method="direct",
-                )
+            for u in upc_variants:
+                prefix = self.build_prefix(survey.zone, survey.phase, survey.cycle, u)
+                if self.s3_service.prefix_exists(self.bucket, prefix):
+                    return ResolvedSurvey(
+                        spec=survey,
+                        resolved_zone=survey.zone,
+                        full_prefix=prefix,
+                        found_in_s3=True,
+                        discovery_method="direct",
+                    )
             logger.info(f"Survey {survey.display_name} not found in given zone {survey.zone}. Searching candidates...")
 
         # Case 2: Check master UPC mapping if available
-        if survey.upc in self.master_upc_map:
-            mapped_zone = self.master_upc_map[survey.upc]
-            prefix = self.build_prefix(mapped_zone, survey.phase, survey.cycle, survey.upc)
-            if self.s3_service.prefix_exists(self.bucket, prefix):
-                return ResolvedSurvey(
-                    spec=survey,
-                    resolved_zone=mapped_zone,
-                    full_prefix=prefix,
-                    found_in_s3=True,
-                    discovery_method="master_project",
-                )
+        for u in upc_variants:
+            if u in self.master_upc_map:
+                mapped_zone = self.master_upc_map[u]
+                for u_variant in upc_variants:
+                    prefix = self.build_prefix(mapped_zone, survey.phase, survey.cycle, u_variant)
+                    if self.s3_service.prefix_exists(self.bucket, prefix):
+                        return ResolvedSurvey(
+                            spec=survey,
+                            resolved_zone=mapped_zone,
+                            full_prefix=prefix,
+                            found_in_s3=True,
+                            discovery_method="master_project",
+                        )
 
         # Case 3: Auto-discovery across candidate zones
         for candidate_zone in self.candidate_zones:
             if candidate_zone == survey.zone:
                 continue  # Already checked above
-            prefix = self.build_prefix(candidate_zone, survey.phase, survey.cycle, survey.upc)
-            if self.s3_service.prefix_exists(self.bucket, prefix):
-                return ResolvedSurvey(
-                    spec=survey,
-                    resolved_zone=candidate_zone,
-                    full_prefix=prefix,
-                    found_in_s3=True,
-                    discovery_method="candidate_search",
-                )
+            for u in upc_variants:
+                prefix = self.build_prefix(candidate_zone, survey.phase, survey.cycle, u)
+                if self.s3_service.prefix_exists(self.bucket, prefix):
+                    return ResolvedSurvey(
+                        spec=survey,
+                        resolved_zone=candidate_zone,
+                        full_prefix=prefix,
+                        found_in_s3=True,
+                        discovery_method="candidate_search",
+                    )
 
         # Case 4: Not found anywhere
         fallback_zone = survey.zone or (self.candidate_zones[0] if self.candidate_zones else "B")
