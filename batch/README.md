@@ -1,9 +1,10 @@
 # Batch / Run Lists
 
-This folder contains the 7 survey run lists extracted directly from `Silver Survey Run List.xlsx` (650 surveys total):
+This folder contains the survey run lists extracted directly from `Silver Survey Run List.xlsx` (650 surveys total):
 
-| Run List File | Surveys | S.No Range |
+| Run List File | Surveys | Description |
 | :--- | :--- | :--- |
+| **`all.txt`** | **650** | **All 650 surveys to run at once** |
 | **`run_list_1.txt`** | 100 | S.No 1 – 100 |
 | **`run_list_2.txt`** | 100 | S.No 101 – 200 |
 | **`run_list_3.txt`** | 100 | S.No 201 – 300 |
@@ -14,8 +15,12 @@ This folder contains the 7 survey run lists extracted directly from `Silver Surv
 
 ## Execution Example
 ```bash
+# Run all 650 surveys at once
+python3 main.py -b batch/all.txt
+
+# Or run by individual lists
 python3 main.py -b batch/run_list_1.txt
 ```
 The output report will be saved to:
-- S3: `s3://dhms-new-stgae/DHMS/NSV/Silver/logs check/run_list_1.xlsx`
-- Local: `output/logs_check/run_list_1.xlsx`
+- S3: `s3://dhms-new-stgae/DHMS/NSV/Silver/logs check/<file_stem>.xlsx`
+- Local: `output/logs_check/<file_stem>.xlsx`
