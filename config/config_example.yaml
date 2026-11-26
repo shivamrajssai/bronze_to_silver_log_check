@@ -1,0 +1,22 @@
+# Configuration for Bronze to Silver Survey Log Verification
+s3:
+  base_prefix: "s3://dhms-new-stgae/DHMS/NSV/Silver/"
+  candidate_zones:
+    - "B"
+    - "A"
+    - "C"
+    - "D"
+    - "E"
+  prefix_template: "Zone={zone}/Phase={phase}/Cycle={cycle}/UPC={upc}/"
+  run_summary_rel_path: "dlm_logs/run_summary.csv"
+  parquet_dir_rel_path: "dlm_kpi_new/"
+  dq_report_rel_path: "dlm_logs/dq_report.csv"
+  expected_parquet_count: 18
+  output_folder_name: "logs check"
+  master_upc_project_path: ""
+
+execution:
+  recommended_batch_size: 20
+  s3_timeout_seconds: 30
+  save_csv_alongside_excel: true
+  local_output_dir: "output"

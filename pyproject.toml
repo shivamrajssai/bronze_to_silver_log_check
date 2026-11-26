@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bronze_to_silver_log_check"
+version = "0.1.0"
+description = "S3 log verification and KPI parquet validator for Bronze to Silver surveys"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [
+    { name = "Data Engineering Team" }
+]
+dependencies = [
+    "boto3>=1.28.0",
+    "openpyxl>=3.1.0",
+    "pandas>=2.0.0",
+    "PyYAML>=6.0",
+    "python-dateutil>=2.8.2"
+]
+
+[project.scripts]
+bronze-to-silver-check = "bronze_to_silver_log_check.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

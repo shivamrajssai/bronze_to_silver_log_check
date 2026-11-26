@@ -1,0 +1,6 @@
+# Batch file demonstrating auto-discovery of zone across candidate zones (B, A, C, D, E)
+# Format: phase,cycle,upc (or zone left blank: ,phase,cycle,upc)
+phase,cycle,upc
+1,2,N_02001_02008_RJ
+1,2,N_02001_02009_RJ
+1,1,N_01001_01001_DL
