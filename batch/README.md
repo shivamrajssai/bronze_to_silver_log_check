@@ -1,26 +1,21 @@
-# Batch Folder Specifications
+# Batch / Run Lists
 
-Place batch `.txt` files containing survey identifiers in this directory.
+This folder contains the 7 survey run lists extracted directly from `Silver Survey Run List.xlsx` (650 surveys total):
 
-## Supported Formats
+| Run List File | Surveys | S.No Range |
+| :--- | :--- | :--- |
+| **`run_list_1.txt`** | 100 | S.No 1 – 100 |
+| **`run_list_2.txt`** | 100 | S.No 101 – 200 |
+| **`run_list_3.txt`** | 100 | S.No 201 – 300 |
+| **`run_list_4.txt`** | 100 | S.No 301 – 400 |
+| **`run_list_5.txt`** | 100 | S.No 401 – 500 |
+| **`run_list_6.txt`** | 100 | S.No 501 – 600 |
+| **`run_list_7.txt`** | 50  | S.No 601 – 650 |
 
-Each line defines a survey by:
-1. `zone` (Optional if auto-discovery is enabled)
-2. `phase`
-3. `cycle`
-4. `upc`
-
-### Supported Separators
-- Comma: `zone,phase,cycle,upc` or `,phase,cycle,upc`
-- Tab: `zone\tphase\tcycle\tupc`
-- Whitespace: `B 1 2 N_02001_02008_RJ`
-
-Lines starting with `#` and empty lines are automatically ignored.
-
-### Recommended Batch Size
-- Typically **20 surveys** per batch file. The script processes each survey sequentially or in worker pools.
-
-### Output Destination
-For a batch file named `sample_batch_20.txt`, the generated output will be saved to:
-- S3: `s3://dhms-new-stgae/DHMS/NSV/Silver/logs check/sample_batch_20.xlsx`
-- Local: `output/logs_check/sample_batch_20.xlsx`
+## Execution Example
+```bash
+python3 main.py -b batch/run_list_1.txt
+```
+The output report will be saved to:
+- S3: `s3://dhms-new-stgae/DHMS/NSV/Silver/logs check/run_list_1.xlsx`
+- Local: `output/logs_check/run_list_1.xlsx`
